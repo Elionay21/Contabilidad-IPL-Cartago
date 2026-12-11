@@ -436,6 +436,7 @@ function actualizarEstadoNube(txt) {
 
 function saveDB(d) {
   ultimoTimestampLocal = Date.now();
+  d.lastUpdate = ultimoTimestampLocal; // <--- AGREGAR ESTA LÍNEA
   localStorage.setItem(DB_KEY, JSON.stringify(d));
   if (fbListo && fbDocRef) {
     fbSincronizando = true;
@@ -456,29 +457,34 @@ function saveDB(d) {
 function escucharFirestore() {
   if (!fbListo || !fbDocRef) { setTimeout(escucharFirestore, 800); return; }
   if (fbUnsubscribe) fbUnsubscribe();
+  
   fbUnsubscribe = window.__firebase.onSnapshot(fbDocRef, function(snap){
     if (Date.now() - ultimoTimestampLocal < 2000) return;
+    
+    // Si no existe el documento en la nube, subimos lo local
     if (!snap.exists()) {
       var local = loadDB();
       if (local) window.__firebase.setDoc(fbDocRef, local);
       return;
     }
+    
     var cloudData = snap.data();
     var localData = loadDB();
-    var totalCloud = (cloudData.libro||[]).length + (cloudData.diezmos||[]).length + (cloudData.ahorro||[]).length;
-    var totalLocal = localData ? ((localData.libro||[]).length + (localData.diezmos||[]).length + (localData.ahorro||[]).length) : -1;
+    
+    // Comparar tiempos de actualización
+    var timeCloud = cloudData.lastUpdate || 0;
+    var timeLocal = localData && localData.lastUpdate ? localData.lastUpdate : 0;
 
-    // PROTECCIÓN: si la nube tiene menos datos que el local, no borrar
-    if (localData && totalCloud < totalLocal) {
-      console.log('⚠️ Nube con menos datos. Subiendo local.');
-      window.__firebase.setDoc(fbDocRef, localData);
-      return;
-    }
-    if (totalCloud !== totalLocal || !localData) {
+    // Si la nube es más nueva que nuestro dispositivo, descargamos
+    if (timeCloud > timeLocal) {
       localStorage.setItem(DB_KEY, JSON.stringify(cloudData));
-      console.log('🔄 Datos actualizados desde la nube');
-      actualizarEstadoNube('🔄 Actualizado');
+      actualizarEstadoNube('🔄 Actualizado desde la nube');
       if (session) renderTodo();
+    } 
+    // Si nuestro dispositivo tiene datos más nuevos (y no están en la nube), subimos
+    else if (timeLocal > timeCloud) {
+      actualizarEstadoNube('⬆️ Subiendo datos locales...');
+      window.__firebase.setDoc(fbDocRef, localData);
     }
   }, function(err){
     console.error('❌ Error escuchando:', err);
@@ -581,10 +587,10 @@ function login() {
     if (el) el.value = hoyISO();
   });
 
-  llenarSelectsFondos();
+    llenarSelectsFondos();
 
   if (fbListo && fbDocRef) {
-    window.__firebase.setDoc(fbDocRef, db).catch(function(e){ console.warn(e); });
+    // Ya no subimos los datos a la fuerza. Solo escuchamos la nube.
     escucharFirestore();
   }
 
