@@ -392,7 +392,7 @@ var session = null;
 
 var FONDOS_DEFECTO = [
   'Diáconos','Misiones','Damas','Evangelismo','Jóvenes','Obra Social',
-  'Escuela Dominical','Alabanza','Caballeros','Audiovisuales','Voto Iglesia',
+  'Escuela Dominical','Alabanza','Caballeros','Audiovisuales','Votos Iglesia',
   'Intersección','Nueva Obra','Sonido','Diezmos','Fondo Local',
   'DEDUCCIONES 10%','NIVELACION','LOCAL 5%','ASOCIACION'
 ];
@@ -522,35 +522,48 @@ function initDB() {
 function migrarDB() {
   var db = loadDB();
   if (!db) return;
+
   if (!db.fondos) db.fondos = [];
-  // Agregar fondos base si faltan
-  FONDOS_DEFECTO.forEach(function(f){
-    var existe = db.fondos.find(function(x){ return normalizar(x) === normalizar(f); });
-    if (!existe) db.fondos.push(f);
-  });
-  // Agregar comités de usuarios que no estén
-  db.usuarios.forEach(function(u){
-    if (u.comite) {
-      var existe = db.fondos.find(function(x){ return normalizar(x) === normalizar(u.comite); });
-      if (!existe) db.fondos.push(u.comite);
-    }
-  });
-    // MIGRACIÓN AUTOMÁTICA: Cambiar "Fondo General" a "Fondo Local" en los datos viejos
+
+  var huboCambios = false;
+
+  // 1. Renombrar todos los movimientos viejos
   if (db.libro) {
     db.libro.forEach(function(m){
-      if (normalizar(m.fondo) === normalizar('Fondo General')) {
+      if (normalizar(m.fondo) === normalizar('Fondo Local')) {
         m.fondo = 'Fondo Local';
+        huboCambios = true;
       }
     });
   }
-  if (db.fondos) {
-    db.fondos = db.fondos.filter(function(f){ return normalizar(f) !== normalizar('Fondo General'); });
-    if (!db.fondos.some(function(f){ return normalizar(f) === normalizar('Fondo Local'); })) {
-      db.fondos.push('Fondo Local');
+
+  // 2. Quitar 'Fondo Local' de la lista y asegurar 'Fondo Local'
+  db.fondos = db.fondos.filter(function(f){ return normalizar(f) !== normalizar('Fondo Local'); });
+  
+  FONDOS_DEFECTO.forEach(function(f){
+    var existe = db.fondos.find(function(x){ return normalizar(x) === normalizar(f); });
+    if (!existe) {
+      db.fondos.push(f);
+      huboCambios = true;
     }
-  }
-  // IMPORTANTE: Guardar solo localmente, NO en Firebase, para no pisar datos
+  });
+
+  // 3. Agregar comités de usuarios que no estén
+  db.usuarios.forEach(function(u){
+    if (u.comite) {
+      var existe = db.fondos.find(function(x){ return normalizar(x) === normalizar(u.comite); });
+      if (!existe) {
+        db.fondos.push(u.comite);
+        huboCambios = true;
+      }
+    }
+  });
+
+  // Guardar los cambios localmente y en Firebase si hubo modificaciones
   localStorage.setItem(DB_KEY, JSON.stringify(db));
+  if (huboCambios && fbListo && fbDocRef) {
+    saveDB(db);
+  }
 }
 
 function formatoMoneda(n) {
