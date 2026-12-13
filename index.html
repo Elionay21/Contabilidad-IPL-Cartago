@@ -247,7 +247,7 @@ h4 { margin-bottom: 10px; font-size: 15px; }
       <h3>Diezmos</h3>
       <p class="info">
         <b>Descuentos:</b> Diezmo de Diezmos 10%, Asomipel 6%, Ahorro Pastor 30% (Pastor puede modificarlo),
-        Fondo Nacional y Fondo Iglesia editables (por defecto 5%).
+        Fondo Nacional y Fondo Local editables (por defecto 5%).
       </p>
 
       <div class="form-card">
@@ -257,7 +257,7 @@ h4 { margin-bottom: 10px; font-size: 15px; }
           <div class="form-group"><label>Miembro / Concepto</label><input type="text" id="diezmoConcepto"></div>
           <div class="form-group"><label>Monto bruto</label><input type="number" id="diezmoMonto" step="1" min="0"></div>
           <div class="form-group"><label>Fondo Nacional (%)</label><input type="number" id="pctNacional" value="5" step="0.01" min="0" max="100"></div>
-          <div class="form-group"><label>Fondo Iglesia (%)</label><input type="number" id="pctLocal" value="5" step="0.01" min="0" max="100"></div>
+          <div class="form-group"><label>Fondo Local (%)</label><input type="number" id="pctLocal" value="5" step="0.01" min="0" max="100"></div>
           <div class="form-group" id="grupoPctAhorro" style="display:none;">
             <label>Ahorro Pastor (%) <small style="color:#8e44ad;">(solo Pastor)</small></label>
             <input type="number" id="pctAhorro" value="30" step="0.01" min="0" max="100">
@@ -537,7 +537,7 @@ function migrarDB() {
     });
   }
 
-  // 2. Quitar 'Fondo Iglesia' de la lista y asegurar 'Fondo Iglesia'
+  // 2. Quitar 'Fondo General' de la lista y asegurar 'Fondo Iglesia'
   db.fondos = db.fondos.filter(function(f){ return normalizar(f) !== normalizar('Fondo Iglesia'); });
   
   FONDOS_DEFECTO.forEach(function(f){
@@ -728,7 +728,7 @@ function mostrarReciboDiezmoConDescuentos(r) {
     '<div class="linea"><span>(-) Diezmo de Diezmos (10%):</span><span>' + formatoMoneda(d.diezmoDiezmos) + '</span></div>' +
     '<div class="linea"><span>(-) Asomipel (6%):</span><span>' + formatoMoneda(d.asomipel) + '</span></div>' +
     '<div class="linea"><span>(-) Fondo Nacional (' + d.pctNacional + '%):</span><span>' + formatoMoneda(d.fondoNacional) + '</span></div>' +
-    '<div class="linea"><span>(-) Fondo Iglesia (' + d.pctLocal + '%):</span><span>' + formatoMoneda(d.fondoLocal) + '</span></div>' +
+    '<div class="linea"><span>(-) Fondo Local (' + d.pctLocal + '%):</span><span>' + formatoMoneda(d.fondoLocal) + '</span></div>' +
     '<div class="linea"><span>(-) Ahorro Pastor (' + (d.pctAhorro || 30) + '%):</span><span>' + formatoMoneda(d.ahorroPastor) + '</span></div>' +
     '<div class="monto" style="margin-top:12px;">NETO PASTOR: ' + formatoMoneda(d.netoPastor) + '</div>' +
     '</div>';
@@ -1000,7 +1000,7 @@ function cerrarMes() {
     { fondoDestino: 'DEDUCCIONES 10%', concepto: 'Diezmo de Diezmos ' + prefijo, monto: t.dd },
     { fondoDestino: 'ASOCIACION',      concepto: 'Asomipel ' + prefijo,          monto: t.asomipel },
     { fondoDestino: 'NIVELACION',      concepto: 'Fondo Nacional ' + prefijo,    monto: t.nac },
-    { fondoDestino: 'LOCAL 5%',        concepto: 'Fondo Iglesia ' + prefijo,       monto: t.loc }
+    { fondoDestino: 'LOCAL 5%',        concepto: 'Fondo Local ' + prefijo,       monto: t.loc }
   ];
   
   transferencias.forEach(function(e){
@@ -1151,12 +1151,12 @@ var dp = db.diezmos.filter(function(d){ return d.estado === 'pendiente'; }).redu
     }
            // 💼 Tarjeta de Fondo Iglesia (solo para Pastor y Tesorero General)
     if (!esComite()) {
-      var saldoFondoGeneral = saldoFondo(db, 'Fondo Iglesia'); // <--- CAMBIA ESTO
-      var movsFondoGeneral = db.libro.filter(function(m){ return normalizar(m.fondo) === normalizar('Fondo Iglesia'); }).length; // <--- CAMBIA ESTO
+      var saldoFondoIglesia = saldoFondo(db, 'Fondo Iglesia'); // <--- CAMBIA ESTO
+      var movsFondoIglesia = db.libro.filter(function(m){ return normalizar(m.fondo) === normalizar('Fondo Iglesia'); }).length; // <--- CAMBIA ESTO
       html += '<div class="card" style="border-color:#4C9A2A; background:#eef4ff; cursor:pointer;" onclick="verDetalleFondo(\'Fondo Iglesia\')">' + // <--- CAMBIA ESTO
         '<h4>💼 Fondo Iglesia</h4>' + // <--- CAMBIA ESTO
-        '<div class="value" style="color:#4C9A2A;">' + formatoMoneda(saldoFondoGeneral) + '</div>' +
-        '<div style="font-size:11px;color:#7f8c8d;margin-top:4px;">' + movsFondoGeneral + ' movimiento(s)</div>' +
+        '<div class="value" style="color:#4C9A2A;">' + formatoMoneda(saldoFondoIglesia) + '</div>' +
+        '<div style="font-size:11px;color:#7f8c8d;margin-top:4px;">' + movsFondoIglesia + ' movimiento(s)</div>' +
         '</div>';
     }
         // 🙏 Tarjeta de Fondo Pastor (solo para Pastor y Tesorero General)
